@@ -67,7 +67,7 @@ em{font-style:normal;font-size:12px;font-weight:500;color:var(--mu);background:v
 
 /* ---- Задачи ---- */
 .tbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
-.chips{display:none;gap:6px}
+.chips{display:none;gap:6px;align-items:center;flex-wrap:wrap}
 .chips button{border:1px solid var(--line);background:var(--inp);color:var(--mu);padding:7px 15px;border-radius:99px;font:600 13px Onest,system-ui,sans-serif;cursor:pointer}
 .chips button.on{background:var(--g);background-size:250% 250%;color:#fff;border-color:transparent}
 .addbar{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;padding:16px 18px}
@@ -117,7 +117,7 @@ em{font-style:normal;font-size:12px;font-weight:500;color:var(--mu);background:v
   .addbar.open{display:flex;animation:in .25s ease both;background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 12px 50px rgba(20,10,60,.45)}.addbar .x{display:block;position:absolute;right:12px;top:10px}
   .addbar.open~#fab{display:none}
   .af,.af.t,.af.c,.af.d{flex:1 1 100%}
-  #fab{display:block;position:fixed;right:18px;bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:35;width:54px;height:54px;border-radius:50%;border:0;color:#fff;font-size:28px;line-height:1;background:var(--g);background-size:250% 250%;animation:flow 8s ease-in-out infinite alternate;box-shadow:0 8px 24px rgba(124,92,255,.5);cursor:pointer}
+  #fab{display:block;flex:0 0 auto;width:34px;height:34px;padding:0;border-radius:50%;border:0;color:#fff;font-size:22px;line-height:1;background:var(--g);background-size:250% 250%;animation:flow 8s ease-in-out infinite alternate;box-shadow:0 4px 12px rgba(124,92,255,.45);cursor:pointer}
 }
 
 /* ---- Бюджет ---- */
@@ -191,7 +191,7 @@ details.glass>.in{margin-top:16px}
 .tkh{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.tkp:empty::before{content:"Комментария нет";color:var(--mu)}
 .tkacts{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-top:14px}.tkacts>div{display:flex;gap:10px;flex-wrap:wrap}
 .hello{font:600 20px Unbounded,Onest,sans-serif;margin:18px 0 20px}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px}
+.tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
 .tile{aspect-ratio:1.15;border-radius:22px;border:1px solid var(--gb);background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:var(--sh);color:var(--tx);font:600 16px Onest,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;cursor:pointer;transition:transform .2s}
 .tile:hover{transform:translateY(-4px)}.tile span{font-size:34px}.tile small{font-weight:400;color:var(--mu);font-size:12px}
 .tile.soon{opacity:.55;cursor:default}
@@ -227,7 +227,9 @@ details.glass>.in{margin-top:16px}
 .lrow{display:flex;gap:6px;align-items:flex-start;margin-bottom:6px}.lrow .ced2{min-height:40px}
 .subd summary{cursor:pointer;font-size:12px;color:var(--mu);margin-top:3px}.subd textarea{margin-top:6px;font-size:13.5px}
 .cadd{margin-top:4px}.th small{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.6);color:#fff;font-size:10.5px;padding:2px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media(min-width:900px){#dboard .grid,#dshared .grid{grid-template-columns:repeat(auto-fill,minmax(200px,230px));justify-content:start}}
+/* карточки отдела = размер карточек в личных задачах (там две колонки по 2–3 карточки) */
+@media(min-width:900px){#dboard .grid,#dshared .grid{grid-template-columns:repeat(auto-fill,calc((min(100vw,1480px) - 104px)/4));justify-content:start}}
+@media(min-width:1180px){#dboard .grid,#dshared .grid{grid-template-columns:repeat(auto-fill,calc((min(100vw,1480px) - 128px)/6));justify-content:start}}
 .stp{margin:8px 0 12px;padding-left:20px;font-size:13.5px}.stp li{margin-bottom:6px}
 #setmod code{background:var(--inp);padding:1px 6px;border-radius:6px;font-size:12.5px}
 .acts.eq .btn{flex:1 1 0;min-width:110px}
@@ -241,6 +243,10 @@ details.glass>.in{margin-top:16px}
 .hsep{grid-column:1/-1;height:4px;border-radius:4px;margin:2px 0;background:linear-gradient(90deg,#ff6ba6,#7c5cff,#22b8e8);opacity:.85}
 .af select{height:44px}
 .catrow{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.tile{padding:6px;text-align:center;min-width:0;overflow-wrap:break-word}
+@media(max-width:899px){.tiles{gap:8px}.tile{aspect-ratio:auto;min-height:92px;padding:10px 4px;gap:6px;font-size:13px;border-radius:16px}.tile span{font-size:26px}}
+@media(max-width:599px){.tiles{gap:6px}.tile{min-height:76px;padding:8px 2px;gap:4px;font-size:10.5px;line-height:1.15;border-radius:12px}.tile span{font-size:20px}}
+@media(max-width:399px){.tile{font-size:10px}}
 .chips button.bc::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--bc);margin-right:6px}
 .chips button.bc.on{background:var(--bc);border-color:transparent;animation:none}.chips button.bc.on::before{background:#fff}
 @media(max-width:899px){nav{overflow-x:auto;scrollbar-width:none}nav::-webkit-scrollbar{display:none}nav button{flex:1 0 auto;padding:12px 10px;white-space:nowrap}}
@@ -269,10 +275,9 @@ details.glass>.in{margin-top:16px}
   </div>
   <div class="hr"></div>
   <div class="tbar"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span id="tcount" class="hint"></span>
-    <div class="chips" id="chips"><button data-f="all" class="on">Все</button><button data-f="hot">Важно</button><button data-f="cool">Не важно</button><button data-f="other">Прочие</button></div></div>
+    <div class="chips" id="chips"><button id="fab" aria-label="Новая задача" title="Новая задача">＋</button><button data-f="all" class="on">Все</button><button data-f="hot">Важно</button><button data-f="cool">Не важно</button><button data-f="other">Прочие</button></div></div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="cfilt" style="width:auto;padding:7px 10px;font-size:13px" aria-label="Фильтр по тегу" hidden></select><button class="sm" id="catBtn">🏷 Теги</button><button class="sm okb" id="doneBtn">Выполнено</button></div></div>
   <div id="board"></div>
-  <button id="fab" aria-label="Новая задача">＋</button>
 </section>
 
 <section id="p4" class="panel">
@@ -485,6 +490,7 @@ details.glass>.in{margin-top:16px}
 <div class="modal" id="dmod" hidden><div class="glass wide">
   <h2 id="dm_h2">Задача отдела</h2>
   <div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="sm" id="dm_edit" hidden>✎ Изменить основные данные</button><button class="sm" id="dm_priv" aria-pressed="false" title="Задачу увидите только вы: другие сотрудники её не увидят">🔒 Видно только мне</button><span class="hint" id="dm_ph"></span></div>
+  <div class="fld" id="dm_cv" hidden><label class="f">Комментарий</label><div class="tkp" id="dm_cp"></div></div>
   <div id="dm_main">
     <div class="fld"><label class="f">Название</label><input id="dm_t"></div>
     <div class="fld"><label class="f">Комментарий</label><textarea id="dm_c" rows="3"></textarea></div>
@@ -913,7 +919,7 @@ $('tk_save').onclick=()=>{const t=$('tk_t').value.trim();if(!t)return $('tk_err'
 $('tk_done').onclick=()=>{const t=items[tkId]||{};save(tkId,{archived:!t.archived});tkClose()};
 $('tk_del').onclick=()=>arm($('tk_del'),'Точно удалить?',()=>{remove(tkId);tkClose()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('tkmod').hidden)tkClose()});
-$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!b.dataset.f)return;   // «＋» — не фильтр
   $('p1').dataset.tf=b.dataset.f;[...$('chips').children].forEach(x=>x.classList.toggle('on',x===b))});
 
 /* ---------- Задачи отдела ---------- */
@@ -956,7 +962,7 @@ function openDept(id){
   $('dm_d').value=x.deadline||'';$('dm_sit').value=x.situation||'';$('dm_ld').value=x.lastDate||today();$('dm_ld')._man=0;$('dm_r').value=x.result||'';
   const as=x.assignees||[];$('dm_a').innerHTML=USERS.map(u=>'<label class="chk" style="padding-bottom:4px"><input type="checkbox" value="'+esc(u.id)+'"'+(as.includes(u.id)?' checked':'')+'> '+esc(u.name)+'</label>').join('')||'<span class="hint">Список сотрудников загрузится после синхронизации</span>';
   $('dm_all').checked=!!x.all;dmAll();
-  PRIV=!!x.priv;$('dm_priv').hidden=!!d&&(d.owner||d.creator)!==ME.id;dmPrivUI();   // менять видимость может только автор
+  dmCv();PRIV=!!x.priv;$('dm_priv').hidden=!!d&&(d.owner||d.creator)!==ME.id;dmPrivUI();   // менять видимость может только автор
   const h=(x.history||[]).slice().reverse();$('dm_hd').hidden=!h.length;$('dm_hd').open=false;$('dm_hs').textContent='Архив действий ('+h.length+')';
   $('dm_hl').innerHTML=h.map(q=>'<div class="li"><span class="n">'+esc(q.text)+'<small>'+fmt(q.date)+(q.by?' · '+esc(uname(q.by)):'')+'</small></span></div>').join('');
   $('dm_del').hidden=!d;$('dm_err').textContent='';dmRes();$('dmod').hidden=false;
@@ -970,7 +976,8 @@ function dmPrivUI(){   // «видно только мне»: ответстве
   if(PRIV){$('dm_all').checked=false;$('dm_all').disabled=true;document.querySelectorAll('#dm_a input').forEach(i=>{i.disabled=i.value!==ME.id;if(i.disabled)i.checked=false})}
   else{$('dm_all').disabled=false;dmAll()}}
 $('dm_priv').onclick=()=>{PRIV=!PRIV;dmPrivUI()};
-$('dm_edit').onclick=()=>{const open=$('dm_main').hidden;$('dm_main').hidden=!open;$('dm_asg').hidden=!open;$('dm_edit').textContent=open?'▲ Скрыть основные данные':'✎ Изменить основные данные'};
+function dmCv(){const cm=($('dm_c').value||'').trim();$('dm_cv').hidden=!(dId&&cm&&$('dm_main').hidden);$('dm_cp').innerHTML=linkify(cm)}   // комментарий созданной задачи — для чтения; правится в «Изменить основные данные»
+$('dm_edit').onclick=()=>{const open=$('dm_main').hidden;$('dm_main').hidden=!open;$('dm_asg').hidden=!open;$('dm_edit').textContent=open?'▲ Скрыть основные данные':'✎ Изменить основные данные';dmCv()};
 $('dm_sit').oninput=()=>{if(!$('dm_ld')._man)$('dm_ld').value=today()};$('dm_ld').onchange=()=>{$('dm_ld')._man=1};
 $('dm_cancel').onclick=()=>{$('dmod').hidden=true};
 $('dm_del').onclick=()=>arm($('dm_del'),'Точно удалить?',()=>{remove(dId);$('dmod').hidden=true});
@@ -1995,7 +2002,7 @@ function tab(n){
   $('navbar').hidden=n==='home';
   if(n==='home')$('hello').textContent='Здравствуйте'+(ME.name?', '+ME.name.split(' ')[0]:'')+'! Выберите раздел';
 }
-const SECS=[[1,'✓','Личные задачи'],[4,'👥','Задачи отдела'],[2,'₽','Бюджет'],[3,'✉','Письма'],[5,'📅','Медиаплан']];
+const SECS=[[1,'✓','Личные задачи'],[4,'👥','Задачи отдела'],[2,'₽','Бюджет'],[3,'✉','Письма'],[5,'📅','Медиа\u00adплан']];
 const secSel=()=>{const v=(items.prefs||{}).sections;return Array.isArray(v)&&v.length?v.map(Number):[1,4,2,3,5]};
 function csNav(){
   document.querySelectorAll('#navbar [data-cs]').forEach(b=>b.remove());const on=$('p6').classList.contains('on');
