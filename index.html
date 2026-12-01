@@ -42,7 +42,7 @@ nav{display:flex;gap:4px;background:var(--glass);border:1px solid var(--gb);bord
 nav button{border:0;background:none;color:var(--mu);font:600 14px Onest,system-ui,sans-serif;padding:8px 22px;border-radius:12px;cursor:pointer}
 nav button.on{background:var(--g);background-size:250% 250%;animation:flow 8s ease-in-out infinite alternate;color:#fff;box-shadow:0 4px 16px rgba(124,92,255,.4)}
 @media(max-width:899px){nav{position:fixed;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:30}nav button{flex:1;padding:12px}}
-.panel{display:none}.panel.on{display:block;animation:in .3s ease both}
+.panel{display:none}.panel.on{display:block;animation:fadein .3s ease}   /* без «both» и только прозрачность: иначе панель навсегда остаётся слоем и ломает position:fixed / поверх чего лежит окно */
 .glass{background:var(--glass);border:1px solid var(--gb);border-radius:22px;padding:16px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:var(--sh);min-width:0}
 input,textarea,select{width:100%;padding:11px 13px;border-radius:12px;border:1px solid var(--line);background:var(--inp);color:var(--tx);font:inherit;font-size:15px;min-width:0;max-width:100%}
 input[type=date]{-webkit-appearance:none;appearance:none;display:block;height:44px;line-height:20px}
@@ -113,9 +113,13 @@ em{font-style:normal;font-size:12px;font-weight:500;color:var(--mu);background:v
   .grid,.span .grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
   #p1[data-tf=hot] .col.cool,#p1[data-tf=hot] .col.other,#p1[data-tf=hot] .vr,#p1[data-tf=cool] .col.hot,#p1[data-tf=cool] .col.other,#p1[data-tf=cool] .vr,#p1[data-tf=other] .col.hot,#p1[data-tf=other] .col.cool,#p1[data-tf=other] .vr,#p1:not([data-tf=all]) .hsep{display:none}
   .hr{display:none}
-  .addbar{display:none;position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:40;max-height:75vh;overflow:auto;padding:16px}
-  .addbar.open{display:flex;animation:in .25s ease both;background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 12px 50px rgba(20,10,60,.45)}.addbar .x{display:block;position:absolute;right:12px;top:10px}
-  .addbar.open~#fab{display:none}
+  .addbar{display:none;position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top,0px));z-index:60;max-height:calc(100vh - 24px - env(safe-area-inset-top,0px));max-height:calc(100dvh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scroll-padding-bottom:80px;padding:18px 16px 16px}
+  .addbar.open{display:flex;animation:in .25s ease both;background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 12px 50px rgba(20,10,60,.45)}
+  .addbar .x{display:block;position:absolute;right:12px;top:12px}
+  .addbar .addh{display:block}
+  .addbar .btn{flex:1 1 100%;position:sticky;bottom:0;z-index:2;box-shadow:0 0 0 8px var(--bg),0 6px 18px rgba(124,92,255,.35)}   /* «Добавить» всегда на виду, даже когда клавиатура съела полэкрана */
+  .addbar .af.t>.f{display:none}
+  #sideBg.open{display:block}
   .af,.af.t,.af.c,.af.d{flex:1 1 100%}
   #fab{display:block;flex:0 0 auto;width:34px;height:34px;padding:0;border-radius:50%;border:0;color:#fff;font-size:22px;line-height:1;background:var(--g);background-size:250% 250%;animation:flow 8s ease-in-out infinite alternate;box-shadow:0 4px 12px rgba(124,92,255,.45);cursor:pointer}
 }
@@ -243,10 +247,36 @@ details.glass>.in{margin-top:16px}
 .hsep{grid-column:1/-1;height:4px;border-radius:4px;margin:2px 0;background:linear-gradient(90deg,#ff6ba6,#7c5cff,#22b8e8);opacity:.85}
 .af select{height:44px}
 .catrow{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+/* ---- зимнее оформление: включается классом html.winter ---- */
+.snowc,.trees,.wlogo{display:none}
+html.winter .snowc{display:block;position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+html.winter .trees{display:block;position:fixed;left:0;right:0;bottom:0;height:130px;z-index:0;pointer-events:none;color:#3b7a8f;--snow:#fff}
+html.winter .trees .tr{position:absolute;bottom:0;width:min(25vw,230px);height:auto;opacity:.3}
+html.winter .trees .tr.l{left:1vw}html.winter .trees .tr.r{right:1vw}
+html.winter .trees .drift{position:absolute;left:0;right:0;bottom:0;width:100%;height:30px}
+html.winter .trees .drift path{fill:#fff;opacity:.5}
+html.winter .wlogo{display:inline-block;width:16px;height:27px;margin-left:-12px;color:#3a9b78;--snow:#fff;align-self:center;opacity:.9}
+@media(prefers-color-scheme:dark){html.winter .trees{color:#7ec4e0}html.winter .trees .tr{opacity:.2}html.winter .trees .drift path{opacity:.09}html.winter .wlogo{color:#6fc9a4}}
+@media(max-width:599px){html.winter .trees .tr{width:34vw}html.winter .trees .drift{height:22px}}
+@keyframes fadein{from{opacity:0}}
+#sideBg{display:none;position:fixed;inset:0;z-index:59;background:rgba(10,8,30,.55);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.addh{display:none;flex:1 1 100%;margin:0;padding-right:40px;font-size:18px}
+html.noscroll,html.noscroll body{overflow:hidden}
+.tbar .tl{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.tbar .tr{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tsel{width:auto;padding:7px 10px;font-size:13px;max-width:140px;text-overflow:ellipsis}
+@media(max-width:899px){
+  .tbar{gap:10px 8px}.tbar .tl{display:contents}#tcount{order:1;flex:1 1 auto}.tbar .tr{order:2}
+  .chips{order:3;flex:1 0 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:5px;padding:2px 0 4px;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;overscroll-behavior-x:contain}
+  .chips::-webkit-scrollbar{display:none}
+  .chips.fade{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 30px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 30px),transparent)}
+  .chips>*{scroll-snap-align:start}
+  .chips button,.chips select{flex:0 0 auto;white-space:nowrap;padding:5px 9px;font-size:12px}
+  .chips select{border-radius:99px;max-width:96px;padding-right:4px;color:var(--mu);font-weight:600}
+  .chips #fab{width:30px;height:30px;padding:0;font-size:20px}
+}
 .tile{padding:6px;text-align:center;min-width:0;overflow-wrap:break-word}
 @media(max-width:899px){.tiles{gap:8px}.tile{aspect-ratio:auto;min-height:92px;padding:10px 4px;gap:6px;font-size:13px;border-radius:16px}.tile span{font-size:26px}}
-@media(max-width:599px){.tiles{gap:6px}.tile{min-height:76px;padding:8px 2px;gap:4px;font-size:10.5px;line-height:1.15;border-radius:12px}.tile span{font-size:20px}}
-@media(max-width:399px){.tile{font-size:10px}}
+@media(max-width:599px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.tile{min-height:104px;padding:12px 6px;gap:8px;font-size:13.5px;line-height:1.2;border-radius:18px}.tile span{font-size:30px}}
 .chips button.bc::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--bc);margin-right:6px}
 .chips button.bc.on{background:var(--bc);border-color:transparent;animation:none}.chips button.bc.on::before{background:#fff}
 @media(max-width:899px){nav{overflow-x:auto;scrollbar-width:none}nav::-webkit-scrollbar{display:none}nav button{flex:1 0 auto;padding:12px 10px;white-space:nowrap}}
@@ -256,16 +286,31 @@ details.glass>.in{margin-top:16px}
 #cfgm details.subd summary{margin:10px 0 4px}
 </style></head><body>
 <div class="aurora"><i></i><i></i><i></i></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><symbol id="fir" viewBox="0 0 60 100">
+  <rect x="26" y="86" width="8" height="14" rx="1.5" fill="currentColor"/>
+  <polygon points="30,2 15,36 45,36" fill="currentColor"/><polygon points="30,22 11,58 49,58" fill="currentColor"/><polygon points="30,44 5,88 55,88" fill="currentColor"/>
+  <path d="M30 2 L23.5 14 Q27 16.5 30 14.5 Q33 16.5 36.5 14 Z" fill="var(--snow,#fff)"/>
+  <path d="M30 22 L19.5 41 Q25 44 30 41.5 Q35 44 40.5 41 Z" fill="var(--snow,#fff)"/>
+  <path d="M30 44 L15 71 Q22 76 30 72 Q38 76 45 71 Z" fill="var(--snow,#fff)"/>
+</symbol></defs></svg>
+<canvas id="snow" class="snowc" aria-hidden="true"></canvas>
+<div class="trees" aria-hidden="true">
+  <svg class="drift" viewBox="0 0 1200 40" preserveAspectRatio="none"><path d="M0 40V24C90 8 170 8 250 22S410 36 510 20 700 4 800 19s200 12 290-2 90-3 110 3V40Z"/></svg>
+  <svg class="tr l" viewBox="0 0 220 122"><ellipse cx="108" cy="119" rx="106" ry="4" fill="var(--snow,#fff)" opacity=".8"/><use href="#fir" x="6" y="8" width="66" height="110"/><use href="#fir" x="64" y="52" width="42" height="68"/><use href="#fir" x="98" y="28" width="54" height="90"/><use href="#fir" x="150" y="74" width="34" height="46"/></svg>
+  <svg class="tr r" viewBox="0 0 220 122"><ellipse cx="108" cy="119" rx="106" ry="4" fill="var(--snow,#fff)" opacity=".8"/><use href="#fir" x="12" y="62" width="36" height="58"/><use href="#fir" x="44" y="18" width="62" height="102"/><use href="#fir" x="102" y="50" width="44" height="70"/><use href="#fir" x="142" y="30" width="52" height="88"/></svg>
+</div>
 <div class="wrap">
-<header><div class="hl"><h1 id="logo" style="cursor:pointer">МУРР</h1>
+<header><div class="hl"><h1 id="logo" style="cursor:pointer">МУРР</h1><svg class="wlogo" viewBox="0 0 60 100" aria-hidden="true"><use href="#fir"/></svg>
   <nav id="navbar" hidden><button id="n1" class="on">Личные</button><button id="n4">Отдел</button><button id="n2">Бюджет</button><button id="n3">Письма</button><button id="n5">Медиаплан</button></nav></div>
   <div class="hr2"><button id="sync" title="Синхронизировать"><i></i><span>Загрузка…</span></button><button id="gear" aria-label="Подключение">⚙</button></div></header>
 
 <section id="home" class="panel on"><div class="hello" id="hello"></div><div class="tiles" id="tiles"></div></section>
 
 <section id="p1" class="panel" data-tf="all">
+  <div id="sideBg"></div>
   <div class="glass addbar" id="side">
     <button class="sm x" id="closeAdd" aria-label="Закрыть">✕</button>
+    <h2 class="addh">Новая задача</h2>
     <div class="af t"><label class="f">Новая задача</label><input id="nt" placeholder="Что нужно сделать"></div>
     <div class="af d"><label class="f">Дедлайн</label><input id="nd" type="date"></div>
     <div class="af c"><label class="f">Комментарий</label><input id="nc" placeholder="Необязательно"></div>
@@ -274,9 +319,9 @@ details.glass>.in{margin-top:16px}
     <button class="btn" id="addT">Добавить</button>
   </div>
   <div class="hr"></div>
-  <div class="tbar"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span id="tcount" class="hint"></span>
+  <div class="tbar"><div class="tl"><span id="tcount" class="hint"></span>
     <div class="chips" id="chips"><button id="fab" aria-label="Новая задача" title="Новая задача">＋</button><button data-f="all" class="on">Все</button><button data-f="hot">Важно</button><button data-f="cool">Не важно</button><button data-f="other">Прочие</button></div></div>
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="cfilt" style="width:auto;padding:7px 10px;font-size:13px" aria-label="Фильтр по тегу" hidden></select><button class="sm" id="catBtn">🏷 Теги</button><button class="sm okb" id="doneBtn">Выполнено</button></div></div>
+    <div class="tr" id="tr"><select id="cfilt" class="tsel" aria-label="Фильтр по тегу" hidden></select><button class="sm" id="catBtn">🏷 Теги</button><button class="sm okb" id="doneBtn">Выполнено</button></div></div>
   <div id="board"></div>
 </section>
 
@@ -572,6 +617,7 @@ details.glass>.in{margin-top:16px}
     </div>
     <div style="margin-top:12px"><button class="sm bad" id="lo_btn">Выйти из аккаунта на этом устройстве</button></div>
   </div>
+  <div class="fld" style="margin-top:12px"><label class="f">❄ Зимнее оформление (снег и ёлочки)</label><select id="winter"><option value="auto">Автоматически (декабрь — февраль)</option><option value="on">Включено</option><option value="off">Выключено</option></select></div>
   <details class="subd" id="conn"><summary>Подключение к таблице (технические настройки)</summary>
     <label class="f">Адрес веб-приложения (заканчивается на /exec)</label><input id="cu" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="off" autocorrect="off">
     <label class="f" style="margin-top:10px">Ключ доступа (выдаётся при входе; прежний личный код тоже подходит)</label><input id="ck" autocapitalize="off" autocorrect="off">
@@ -672,7 +718,7 @@ function showCfg(msg){
     $('pw_ow').hidden=!ME.hasPw;['pw_o','pw_n','pw_r'].forEach(i=>{$(i).value=''});$('pw_e').textContent='';
     $('pw_h').textContent=ME.hasPw?'Чтобы сменить пароль, введите текущий и новый.':'Пароль ещё не задан. Придумайте его, и вы сможете входить по почте на любом устройстве.';
     $('adm').hidden=ME.role!=='admin';if(ME.role==='admin')admLoad();cxRender();cxPal();$('cx_sw').hidden=ME.role!=='admin'}
-  $('cu').value=cfg.url||DEFAULT_URL;$('ck').value=cfg.key||'';$('cerr').textContent=msg||'';$('conn').open=!!msg;$('cfgm').hidden=false}
+  $('winter').value=LS.get('crm.winter')||'auto';$('cu').value=cfg.url||DEFAULT_URL;$('ck').value=cfg.key||'';$('cerr').textContent=msg||'';$('conn').open=!!msg;$('cfgm').hidden=false}
 $('gear').onclick=()=>showCfg();
 $('cLater').onclick=()=>{$('cfgm').hidden=true;if(!cfg.key)openLogin()};
 async function changePw(){
@@ -893,13 +939,26 @@ $('board').addEventListener('change',e=>{const el=e.target;if(el.dataset.a==='mo
 $('addT').onclick=()=>{
   const t=$('nt').value.trim();if(!t){$('nt').focus();return}
   save(nid('t_'),{title:t,deadline:$('nd').value,comment:$('nc').value.trim(),bucket:$('nb').value,important:$('nb').value==='hot',cat:$('ncat').value,archived:false,created:today()});
-  $('nt').value='';$('nc').value='';$('nd').value='';$('nb').value='cool';$('side').classList.remove('open');
+  $('nt').value='';$('nc').value='';$('nd').value='';$('nb').value='cool';closeAdd();
   if(!matchMedia('(max-width:899px)').matches)$('nt').focus();
 };
 ['nt','nc'].forEach(i=>$(i).addEventListener('keydown',e=>{if(e.key==='Enter')$('addT').click()}));
 $('doneBtn').onclick=()=>{showDone=!showDone;editC=null;renderTasks()};
-$('fab').onclick=()=>{$('side').classList.add('open');$('nt').focus()};
-$('closeAdd').onclick=()=>$('side').classList.remove('open');
+const mobileNow=()=>matchMedia('(max-width:899px)').matches;
+function openAdd(){$('side').classList.add('open');$('sideBg').classList.add('open');if(mobileNow())document.documentElement.classList.add('noscroll');$('side').scrollTop=0;
+  try{$('nt').focus({preventScroll:true})}catch(e){$('nt').focus()}}   // preventScroll: иначе браузер прокручивает страницу к полю
+function closeAdd(){$('side').classList.remove('open');$('sideBg').classList.remove('open');document.documentElement.classList.remove('noscroll')}
+$('fab').onclick=openAdd;
+(function(){   // на телефоне фильтр тегов и кнопка «Теги» живут в ряду фильтров, на компьютере — справа
+  const mq=matchMedia('(max-width:899px)'),tr=$('tr'),ch=$('chips');
+  const place=()=>{if(mq.matches){ch.appendChild($('cfilt'));ch.appendChild($('catBtn'))}else{tr.insertBefore($('catBtn'),tr.firstChild);tr.insertBefore($('cfilt'),tr.firstChild)}};
+  place();if(mq.addEventListener)mq.addEventListener('change',place);else mq.addListener(place);
+  // ряд фильтров не всегда помещается на экране телефона: тогда он листается пальцем, а справа появляется затухание-подсказка
+  const fade=()=>{ch.classList.toggle('fade',mq.matches&&ch.scrollWidth>ch.clientWidth+2&&ch.scrollLeft+ch.clientWidth<ch.scrollWidth-2)};
+  ch.addEventListener('scroll',fade,{passive:true});addEventListener('resize',fade);new MutationObserver(fade).observe(ch,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['hidden']});
+  if(window.ResizeObserver)new ResizeObserver(fade).observe(ch);setTimeout(fade,50)})();$('sideBg').onclick=closeAdd;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('side').classList.contains('open'))closeAdd()});
+$('closeAdd').onclick=closeAdd;
 /* задача в модалке */
 let tkId=null;
 const tkClose=()=>{$('tkmod').hidden=true;tkId=null};
@@ -1987,6 +2046,34 @@ $('cx_l').onclick=e=>{
   if(b.dataset.sh==='1')save('sections',{list:(((items.sections||{}).list)||[]).filter(q=>q.id!==b.dataset.x)});
   else save('prefs',{custom:(((items.prefs||{}).custom)||[]).filter(q=>q.id!==b.dataset.x)});cxRender()};
 cxPal();
+/* ---------- Зимнее оформление: снежок (за карточками, не мешает кликам) ---------- */
+const winterNow=(mode,month)=>mode==='on'||(mode!=='off'&&(month===11||month<=1));   // авто: декабрь, январь, февраль
+const SN={on:false,raf:0,fl:[],last:0,t:0,onResize:null};
+function snowStart(){
+  if(SN.on)return;SN.on=true;
+  const cv=$('snow'),cx=cv.getContext('2d'),dpr=Math.min(window.devicePixelRatio||1,1.5),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,dark=matchMedia('(prefers-color-scheme: dark)');
+  const mk=init=>({x:Math.random()*innerWidth,y:init?Math.random()*innerHeight:-8,r:.9+Math.random()*2.1,v:14+Math.random()*24,ph:Math.random()*6.28,sw:5+Math.random()*12,a:.4+Math.random()*.45});
+  const draw=()=>{const w=innerWidth,h=innerHeight,d=dark.matches;cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,w,h);
+    for(const f of SN.fl){cx.beginPath();cx.arc(f.x,f.y,f.r,0,6.2832);cx.fillStyle='rgba(255,255,255,'+(d?f.a*.85:Math.min(1,f.a+.25))+')';cx.fill();
+      if(!d){cx.strokeStyle='rgba(120,140,235,'+(f.a*.55)+')';cx.lineWidth=.8;cx.stroke()}}};
+  const size=()=>{const w=innerWidth,h=innerHeight;cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);
+    const n=Math.min(w<600?34:62,Math.max(14,Math.round(w*h/20000)));while(SN.fl.length<n)SN.fl.push(mk(true));SN.fl.length=n;draw()};
+  SN.onResize=size;addEventListener('resize',size);size();
+  if(reduce)return;   // «уменьшить движение»: снег просто лежит на месте
+  const loop=ts=>{
+    if(!SN.on||document.hidden){SN.raf=0;return}   // вкладка не на виду — не жжём батарею
+    SN.raf=requestAnimationFrame(loop);
+    if(ts-SN.last<33)return;const dt=Math.min(.06,(ts-(SN.last||ts))/1000||.033);SN.last=ts;SN.t+=dt;
+    const w=innerWidth,h=innerHeight;
+    for(const f of SN.fl){f.y+=f.v*dt;f.x+=Math.sin(SN.t*.7+f.ph)*f.sw*dt;if(f.y>h+8){f.y=-8;f.x=Math.random()*w}if(f.x>w+8)f.x=-8;else if(f.x<-8)f.x=w+8}
+    draw()};
+  SN.raf=requestAnimationFrame(loop);
+}
+function snowStop(){SN.on=false;if(SN.raf)cancelAnimationFrame(SN.raf);SN.raf=0;if(SN.onResize)removeEventListener('resize',SN.onResize);SN.onResize=null;SN.fl=[];const cv=$('snow');cv.getContext('2d').clearRect(0,0,cv.width,cv.height)}
+function applyWinter(){const on=winterNow(LS.get('crm.winter')||'auto',new Date().getMonth());document.documentElement.classList.toggle('winter',on);if(on)snowStart();else snowStop()}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&SN.on&&!SN.raf&&!matchMedia('(prefers-reduced-motion: reduce)').matches){SN.on=false;snowStart()}});
+$('winter').onchange=()=>{LS.set('crm.winter',$('winter').value);applyWinter()};
+
 /* ---------- Старт ---------- */
 (function(){
   const now=new Date(),cur=today().slice(0,7);let o='';
@@ -2060,7 +2147,7 @@ $('tiles').onclick=e=>{const b=e.target.closest('.tile');if(b&&+b.dataset.s)$('n
 $('logo').onclick=()=>tab('home');$('n4').onclick=()=>tab(4);$('n5').onclick=()=>tab(5);
 $('n1').onclick=()=>tab(1);$('n2').onclick=()=>tab(2);$('n3').onclick=()=>{tab(3);if(!M.ok)loadMail();else refreshQ()};
 $('od').value=mon+'-01';
-derive();render();fillSettings();setStatus();tab('home');fillSenders();
+derive();render();fillSettings();setStatus();tab('home');fillSenders();$('winter').value=LS.get('crm.winter')||'auto';applyWinter();
 if(!cfg.url)cfg={url:DEFAULT_URL,key:cfg.key||''};
 if(!cfg.key)openLogin();else sync();
 if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){
