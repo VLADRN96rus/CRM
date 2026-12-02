@@ -2070,7 +2070,13 @@ function snowStart(){
   SN.raf=requestAnimationFrame(loop);
 }
 function snowStop(){SN.on=false;if(SN.raf)cancelAnimationFrame(SN.raf);SN.raf=0;if(SN.onResize)removeEventListener('resize',SN.onResize);SN.onResize=null;SN.fl=[];const cv=$('snow');cv.getContext('2d').clearRect(0,0,cv.width,cv.height)}
-function applyWinter(){const on=winterNow(LS.get('crm.winter')||'auto',new Date().getMonth());document.documentElement.classList.toggle('winter',on);if(on)snowStart();else snowStop()}
+function winterIcons(on){   // зимняя иконка во вкладке браузера и для «на экран Домой»; нет файла — остаётся обычная
+  document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"]').forEach(l=>{
+    if(!l.dataset.o)l.dataset.o=l.getAttribute('href');const o=l.dataset.o;
+    if(!on){l.setAttribute('href',o);return}
+    const w=o.replace(/\.png$/,'-winter.png'),im=new Image();
+    im.onload=()=>{if(document.documentElement.classList.contains('winter'))l.setAttribute('href',w)};im.src=w})}
+function applyWinter(){const on=winterNow(LS.get('crm.winter')||'auto',new Date().getMonth());document.documentElement.classList.toggle('winter',on);winterIcons(on);if(on)snowStart();else snowStop()}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&SN.on&&!SN.raf&&!matchMedia('(prefers-reduced-motion: reduce)').matches){SN.on=false;snowStart()}});
 $('winter').onchange=()=>{LS.set('crm.winter',$('winter').value);applyWinter()};
 
