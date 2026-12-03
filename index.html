@@ -672,14 +672,15 @@ const persist=()=>LS.set('crm.state',JSON.stringify(st));
 function save(id,d){const c=!items[id]||id==='budget'||id==='prefs',op={t:'p',id,d,c:c?1:0};st.queue.push(op);applyOp(op);persist();render();schedule()}
 function remove(id){const op={t:'d',id};st.queue.push(op);applyOp(op);persist();render();schedule()}
 
-let syncing=false,timer=null,filled=false,lastErr='',errN=0;
+let syncing=false,syncT=0,timer=null,filled=false,lastErr='',errN=0;
 const schedule=()=>{clearTimeout(timer);timer=setTimeout(sync,500)};
 function setStatus(k){
   const q=st.queue.length,b=$('sync');let cls='',txt;
   if(k==='busy')txt='Синхронизация…';
   else if(k==='auth'){cls='err';txt='Нужен код доступа'}
   else if(!navigator.onLine){cls='off';txt='Офлайн'+(q?' · ждут '+q:'')}
-  else if(k==='err'){cls='err';txt='Нет связи с сервером'+(q?' · ждут '+q:'')}
+  else if(k==='retry')txt='Повторяю синхронизацию…'+(q?' · ждут '+q:'');
+  else if(k==='err'){cls='err';txt='Нет связи с сервером'+(lastErr?' ('+lastErr+')':'')+(q?' · ждут '+q:'')}
   else if(!cfg.url||!cfg.key){cls='off';txt='Не подключено'+(q?' · ждут '+q:'')}
   else if(q)txt='Ожидает отправки · '+q;
   else{cls='ok';txt='Синхронизировано'}
@@ -687,14 +688,16 @@ function setStatus(k){
 }
 async function sync(){
   if(!cfg.url||!cfg.key){setStatus();return}
-  if(syncing)return;
+  if(syncing){if(Date.now()-syncT<60000)return;syncing=false}   // запрос завис (сеть переключилась, приложение выходило из фона) — не ждём вечно
   if(!navigator.onLine){setStatus();return}
-  syncing=true;setStatus('busy');let res='';
+  syncing=true;syncT=Date.now();setStatus('busy');let res='';
+  const ac=window.AbortController?new AbortController():null,tm=setTimeout(()=>{if(ac)ac.abort()},45000);
   const n=st.queue.length,ops=st.queue.slice(0,n);
   try{
-    const r=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({k:cfg.key,ops,rev:n?'':(st.rev||'')}),redirect:'follow'});
-    const j=await r.json();errN=0;
-    if(!j.ok){if(j.error==='auth'){res='auth';openLogin('Сеанс недействителен — войдите снова')}else throw new Error(j.error)}
+    const r=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({k:cfg.key,ops,rev:n?'':(st.rev||'')}),redirect:'follow',signal:ac?ac.signal:undefined});
+    const j=await r.json();
+    if(j.ok||j.error==='auth')errN=0;
+    if(!j.ok){if(j.error==='auth'){res='auth';openLogin('Сеанс недействителен — войдите снова')}else throw new Error(j.error||'server')}
     else if(j.same){ME=j.me||ME;USERS=j.users||USERS}
     else{
       const before=JSON.stringify(items);
@@ -702,14 +705,16 @@ async function sync(){
       if(JSON.stringify(items)!==before)render();
       if(!filled)fillSettings();
     }
-  }catch(e){res='err';if(errN++<3)setTimeout(sync,4000)}   // короткий сбой связи переживаем тихим повтором
-  finally{syncing=false}
+  }catch(e){   // короткий сбой (сервер занят, обрыв сети) переживаем тихим повтором; красным показываем только затянувшийся
+    errN++;lastErr=e&&e.name==='AbortError'?'нет ответа':e&&e.message==='busy'?'сервер занят':'сбой связи';
+    res=errN>=3?'err':'retry';setTimeout(sync,Math.min(30000,2000*errN+Math.random()*2000))}
+  finally{clearTimeout(tm);syncing=false}
   setStatus(res);
   if(!res&&st.queue.length)schedule();
 }
 window.addEventListener('online',sync);window.addEventListener('offline',()=>setStatus());
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
-setInterval(()=>{if(!document.hidden)sync()},20000);
+setInterval(()=>{if(!document.hidden)sync()},30000);
 $('sync').onclick=()=>sync();
 
 /* ---------- вход, профиль, пароль, сотрудники ---------- */
