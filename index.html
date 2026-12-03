@@ -419,20 +419,22 @@ html.noscroll,html.noscroll body{overflow:hidden}
 </div></div>
 <div class="modal" id="mmod" hidden><div class="glass wide">
   <h2>Рассылка</h2>
-  <div class="fld"><label class="f">Получатели</label><select id="msrc"><option value="list">Список адресов</option><option value="file">Excel-файл: каждому — только его строки</option></select></div>
+  <div class="fld"><label class="f">Получатели</label><select id="msrc"><option value="list">Список адресов</option><option value="codes">Только коды СЦ — почту возьму из реестра</option><option value="file">Excel-файл: каждому — только его строки</option></select></div>
   <div class="fld" id="msl"><label class="f">Адреса (через запятую, пробел или с новой строки) — каждому уйдёт отдельное письмо</label><textarea id="mlist" rows="6"></textarea></div>
+  <div class="fld" id="msc" hidden><label class="f">Коды СЦ (через запятую, пробел или с новой строки). Почта каждого СЦ берётся из реестра партнёров; одинаковые адреса объединяются в одно письмо</label><textarea id="mcodes" rows="6" placeholder="12345, 23456, 34567" autocapitalize="off"></textarea></div>
   <div id="msf" hidden>
     <div class="fld"><label class="f">Excel-файл (.xlsx). Столбцы «код СЦ» и «почта» определяются сами, листов может быть несколько</label><input id="mf" type="file" accept=".xlsx"></div>
     <div class="hint" id="mfi" style="margin-bottom:10px;white-space:pre-wrap"></div>
-    <div class="fld"><div class="tkh"><label class="f" style="margin:0">Реестр партнёров (код СЦ → почта)</label><button class="sm" id="regbtn">Загрузить / обновить</button></div>
+    <div class="fld" id="mcdw" hidden><label class="f">Выберите столбцы, которые надо убрать из файла получателя (отметьте галочкой)</label><div id="mcd" class="scroll" style="max-height:170px;border:1px solid var(--line);border-radius:12px;padding:6px 12px"></div></div>
+    <div class="fld"><label class="f">Название файла у получателя ({код} заменится кодами СЦ)</label><input id="mfn" value="Партнер {код}"></div>
+  </div>
+  <div id="mreg" hidden><div class="fld"><div class="tkh"><label class="f" style="margin:0">Реестр партнёров (код СЦ → почта)</label><button class="sm" id="regbtn">Загрузить / обновить</button></div>
       <div class="hint" id="reginfo"></div><input id="regf" type="file" accept=".xlsx" hidden></div>
     <div class="fld" id="mmissw" hidden><div class="hint" id="mmissh" style="margin-bottom:8px;color:var(--bad)"></div><div class="hint" id="mmissl" style="margin-bottom:8px;user-select:text"></div>
       <div id="mmiss" class="scroll" style="max-height:200px;overflow:auto"></div>
       <label class="chk" style="padding-bottom:0"><input type="checkbox" id="mmsave" checked> Сохранить введённые адреса в реестр</label>
       <div class="btns"><button class="sm" id="mmdl">Скачать список (xlsx)</button><button class="sm" id="mmskip">Продолжить без этих СЦ</button></div></div>
-    <div class="fld" id="mcdw" hidden><label class="f">Выберите столбцы, которые надо убрать из файла получателя (отметьте галочкой)</label><div id="mcd" class="scroll" style="max-height:170px;border:1px solid var(--line);border-radius:12px;padding:6px 12px"></div></div>
-    <div class="fld"><label class="f">Название файла у получателя ({код} заменится кодами СЦ)</label><input id="mfn" value="Партнер {код}"></div>
-  </div>
+    </div>
   <div id="mmv"></div>
   <label class="chk" style="padding-bottom:0;margin-bottom:12px"><input id="mtest" type="checkbox" checked> Сначала отправить тестовое письмо</label>
   <div class="fld" id="mtw"><label class="f">Куда отправить тест</label><select id="mtsel"><option value="me"></option><option value="shared"></option><option value="other">Другая почта…</option></select><input id="mtt" type="email" hidden style="margin-top:8px" placeholder="адрес для теста" autocapitalize="off"></div>
@@ -1340,7 +1342,7 @@ function resetSingle(){
   M.files=[];renderFiles();$('ms')._man=0;preview();
 }
 function resetMass(){
-  PL=[];D=null;M2.tested=false;M2.warned=false;M2.warn='';M2.miss=[];$('mlist').value='';$('mf').value='';$('mcd').innerHTML='';$('mcdw').hidden=true;$('mfi').textContent='';$('mmv').innerHTML='';$('mmissw').hidden=true;$('mmiss').innerHTML='';
+  PL=[];D=null;M2.tested=false;M2.warned=false;M2.warn='';M2.miss=[];$('mlist').value='';$('mcodes').value='';$('mf').value='';$('mcd').innerHTML='';$('mcdw').hidden=true;$('mfi').textContent='';$('mmv').innerHTML='';$('mmissw').hidden=true;$('mmiss').innerHTML='';
   M.files=[];renderFiles();preview();renderM2();
 }
 /* одно письмо */
@@ -1368,8 +1370,8 @@ const dupOf=v=>!!v&&(typeof v!=='object'||v.s==='s'||Date.now()-v.t<54e5);
 const dupsPL=()=>{const L=getL();return okPL().filter(p=>dupOf(L[pkey(p)]))};
 $('mtest').checked=LS.get('crm.mtest')!=='0';$('mtsel').value=['me','shared','other'].includes(LS.get('crm.mtsel'))?LS.get('crm.mtsel'):'me';$('mtt').value=LS.get('crm.testto')||'';$('mfn').value=LS.get('crm.mfn')||'Партнер {код}';
 function toggleT(){const on=$('mtest').checked;$('mtw').hidden=!on;$('mtt').hidden=!(on&&$('mtsel').value==='other')}
-function toggleS(){const f=$('msrc').value==='file';$('msl').hidden=f;$('msf').hidden=!f}
-$('mtest').onchange=$('mtsel').onchange=toggleT;$('msrc').onchange=()=>{toggleS();fillMV()};
+function toggleS(){const v=$('msrc').value;$('msl').hidden=v!=='list';$('msc').hidden=v!=='codes';$('msf').hidden=v!=='file';$('mreg').hidden=v==='list'}
+$('mtest').onchange=$('mtsel').onchange=toggleT;$('msrc').onchange=()=>{toggleS();$('mmissw').hidden=true;fillMV()};
 /* ---------- реестр партнёров: код СЦ -> почта(ы); хранится в Таблице, общий для всех устройств ---------- */
 const ncode=s=>String(s==null?'':s).trim().toLowerCase().replace(/\s+/g,'');
 function regInfo(){$('reginfo').textContent=M.reg.size?'В реестре партнёров: '+M.reg.size+'. Если в файле рассылки нет почты, она берётся отсюда по коду СЦ.':'Реестр пуст. Загрузите файл с кодами СЦ и почтами — тогда рассылку можно делать по файлу только с кодами.'}
@@ -1557,7 +1559,7 @@ function renderMiss(missing){
 }
 function fillMV(){   // поля {{…}}, которых нет в данных, — ручной ввод (одно значение на все письма); {{email}}/{{почта}} — адрес получателя
   const old={};document.querySelectorAll('#mmv [data-m]').forEach(i=>old[i.dataset.m]=i.value);
-  const t=curT(),file=$('msrc').value==='file',H=new Set(file&&D?D.names.map(nk):[]),hasCode=!!(file&&D&&D.sheets.length);
+  const t=curT(),file=$('msrc').value==='file',H=new Set(file&&D?D.names.map(nk):[]),hasCode=!!(file&&D&&D.sheets.length)||$('msrc').value==='codes';
   const man=t?vnames(t.html+' '+(t.id===FREE?$('ms').value:t.subject)).filter(n=>{const al=AL[nk(n)];return !(al==='email'||H.has(nk(n))||(al==='code'&&hasCode))}):[];
   $('mmv').innerHTML=man.length?'<div class="hint" style="margin-bottom:8px">В письме есть поля {{…}}, которых нет в данных, — заполните вручную (одно значение для всех писем):</div>'+man.map(n=>'<div class="fld"><label class="f">'+esc(n)+'</label><input data-m="'+esc(n)+'" value="'+esc(old[n]||'')+'"></div>').join(''):'';
 }
@@ -1578,7 +1580,7 @@ $('mOpen').onclick=()=>{msgm('');toggleS();fillMV();toggleT();$('mmod').hidden=f
 $('mSave').onclick=async()=>{
   let t=curT();if(!t)return msgm('Выберите письмо',1);
   if(t.id===FREE){const sj=$('ms').value.trim();if(!sj)return msgm('Укажите тему письма (поле «Тема»)',1);if(!M.consHtml)return msgm('Сначала соберите письмо в конструкторе',1);t=Object.assign({},t,{subject:sj})}
-  const file=$('msrc').value==='file',W=[],G=new Map(),used=[],missL=[],skip=skipMiss;skipMiss=false;let hide=new Set();
+  const srcv=$('msrc').value,file=srcv==='file',CE=new Map(),W=[],G=new Map(),used=[],missL=[],skip=skipMiss;skipMiss=false;let hide=new Set();
   if(file){if(!D)return msgm('Загрузите Excel-файл',1);
     hide=new Set([...document.querySelectorAll('#mcd input:checked')].map(i=>i.dataset.h));let orph=0,multi=0,viaReg=0;
     const manual=readMiss(),missing=new Map();   // строки без почты: ищем по коду СЦ в реестре, потом в ручном вводе
@@ -1597,9 +1599,22 @@ $('mSave').onclick=async()=>{
     if(orph)W.push('Строк без корректной почты: '+orph+' — НЕ отправляются');
     if(multi)W.push('Строк с несколькими адресами: '+multi+' — попадут в файл каждого из адресов');
     D.notes.forEach(x=>W.push(x));
+  }else if(srcv==='codes'){
+    const seenC=new Set(),cl2=[];String($('mcodes').value).split(/[;,\s]+/).filter(Boolean).forEach(c=>{const k=ncode(c);if(!seenC.has(k)){seenC.add(k);cl2.push(c)}});
+    if(!cl2.length)return msgm('Впишите хотя бы один код СЦ',1);
+    if(!M.reg.size)return msgm('Реестр партнёров пуст — загрузите его кнопкой «Загрузить / обновить» ниже',1);
+    const manual=readMiss(),missing=new Map();let viaReg=0;
+    cl2.forEach(c=>{const k=ncode(c),g=M.reg.get(k),em=g?g.e:(manual[k]||null);
+      if(g)viaReg++;else if(manual[k])used.push({c,e:manual[k]});
+      if(!em){missing.set(k,{c,n:1});return}
+      em.forEach(a=>{if(!CE.has(a))CE.set(a,[]);CE.get(a).push(c);G.set(a,null)})});
+    if(missing.size&&!skip){renderMiss(missing);return msgm('Не нашла почту в реестре для СЦ: '+capC([...missing.values()].map(q=>q.c),10)+'. Обновите реестр и повторите, либо впишите почту сами.',1)}
+    $('mmissw').hidden=!missing.size;missL.push(...missing.values());
+    if(missing.size)W.push('Нет почты в реестре, письмо не уйдёт: СЦ '+capC([...missing.values()].map(q=>q.c),10)+' (полный список — кнопка «Скачать СЦ без почты»)');
+    if(viaReg)W.push('Кодов СЦ найдено в реестре: '+viaReg+' из '+cl2.length);
   }else{const s=splitE($('mlist').value);if(s.bad.length)W.push('Пропущено, не похоже на адрес: '+s.bad.join(', '));if(!s.good.length)return msgm('Добавьте хотя бы один адрес',1);s.good.forEach(a=>G.set(a,null))}
   const man=gm(),ns=vnames(t.html+' '+t.subject),hk=new Set(file?D.names.map(nk):[]),hasCode=file&&D.sheets.length>0;
-  const lack=ns.filter(n=>{const al=AL[nk(n)];return al!=='email'&&!man[n]&&!(file&&(hk.has(nk(n))||(al==='code'&&hasCode)))});
+  const lack=ns.filter(n=>{const al=AL[nk(n)];return al!=='email'&&!man[n]&&!(file&&(hk.has(nk(n))||(al==='code'&&hasCode)))&&!(CE.size&&al==='code')});
   if(lack.length)return msgm('Заполните поля: '+lack.join(', '),1);
   const test=$('mtest').checked,k=$('mtsel').value;let tt='';
   if(test){tt=k==='other'?$('mtt').value.trim().toLowerCase():ADDR[k];if(!EM.test(tt))return msgm('Укажите корректную почту для теста',1)}
@@ -1610,6 +1625,7 @@ $('mSave').onclick=async()=>{
       let codes=[];const src={},v={},vs={},miss=[];let nrow=1;
       if(file){nrow=0;rec.forEach((rows,sn)=>{const S=D.sheets.find(x=>x.name===sn);nrow+=rows.length;rows.forEach(r=>{codes.push(r.vals[S.cc]);for(let c=1;c<=S.nc;c++){const h=S.heads[c];if(h)(src[nk(h)]=src[nk(h)]||[]).push(r.vals[c])}})});
         codes=uniq(codes);for(const q in src)src[q]=uniq(src[q])}
+      else if(CE.size){codes=uniq(CE.get(a)||[]);nrow=codes.length}
       ns.forEach(n=>{const al=AL[nk(n)];let arr=src[nk(n)]||(al==='code'?codes:null);
         if((!arr||!arr.length)&&al==='email')arr=[a];
         if((!arr||!arr.length)&&man[n])arr=[man[n]];
