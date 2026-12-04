@@ -244,6 +244,50 @@ def keep_awake(cfg):
     try: subprocess.Popen(['caffeinate', '-i', '-s', '-w', str(os.getpid())], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except Exception as e: log('caffeinate не запустился:', e)
 
+# ---------- авто-скорость: отправщик сам находит предел почтового сервера ----------
+# Стартует сразу с start_per_minute (150) — потолок cap_per_minute (150); при сигнале сервера «не спешите» замедляется.
+# Сервер сказал «не спешите» (или письмо ушло слишком долго) — замедляется и запоминает предел. Результат виден в МУРР (строка «отправщик: …») и в mailer.log.
+# Старый режим с фиксированной скоростью: в config.json поставьте "auto": false и "max_per_minute": N.
+SLOW_SEC = 8
+RATE = {'rate': None, 'ok': 0, 'sent': [], 'ceil': None, 'ceil_t': 0.0, 'limit': None, 'total': 0}
+
+def num(cfg, k, d):
+    try:
+        v = float(cfg.get(k)); return v if v > 0 else d
+    except Exception: return d
+
+def auto_on(cfg): return cfg.get('auto', True) is not False
+
+def actual_rate():
+    now = time.time(); RATE['sent'] = [t for t in RATE['sent'] if now - t <= 60]; s = RATE['sent']
+    if len(s) < 2: return 0
+    return int(round(len(s) * 60.0 / max(10.0, min(60.0, now - s[0]))))
+
+def rate_text():
+    t = 'отправляю: %d писем/мин' % actual_rate()
+    if RATE['rate']: t += ' (цель %d)' % RATE['rate']
+    if RATE['limit']: t += '; сервер ограничивал при ~%d/мин' % RATE['limit']
+    return t
+
+def auto_pace(cfg, t0, slow):
+    start, cap, lo = num(cfg, 'start_per_minute', 150), num(cfg, 'cap_per_minute', 150), num(cfg, 'min_per_minute', 6)
+    R = RATE; now = time.time()
+    if R['rate'] is None: R['rate'] = min(start, cap)
+    if R['ceil'] and now - R['ceil_t'] > 1800: R['ceil'] *= 1.1; R['ceil_t'] = now   # через 30 минут осторожно пробуем чуть выше
+    top = min(cap, R['ceil']) if R['ceil'] else cap
+    if slow: R['rate'] = max(lo, R['rate'] * 0.8); R['ok'] = 0
+    else:
+        R['ok'] += 1
+        if R['ok'] >= 20 and R['rate'] < top: R['rate'] = min(top, R['rate'] * 1.15); R['ok'] = 0
+    STATE[0] = rate_text()
+    if R['total'] % 25 == 0: log('скорость: ' + rate_text())
+    time.sleep(max(0.0, 60.0 / R['rate'] - (time.time() - t0)))
+
+def on_throttle(cfg):
+    R = RATE; lo = num(cfg, 'min_per_minute', 6); base = actual_rate() or R['rate'] or 10
+    R['limit'] = int(round(base)); R['ceil'] = max(lo, base * 0.9); R['ceil_t'] = time.time(); R['rate'] = max(lo, R['ceil'] * 0.8); R['ok'] = 0
+    log('ЛИМИТ СЕРВЕРА: ограничение при ~%d писем/мин; дальше держу ~%d (потолок %d)' % (R['limit'], R['rate'], R['ceil']))
+
 def handle(cfg, job, ledger, tries):
     """True — письмо обработано; False — временный сбой (сеть/сервер), прекращаем пачку."""
     t0 = time.time()
@@ -261,7 +305,7 @@ def handle(cfg, job, ledger, tries):
             STATE[0] = 'пауза: почтовый сервер ограничивает скорость (%d из %d)' % (tries[k], MAX_THROTTLE)
             log('сервер ограничивает скорость (%d/%d), жду минуту:' % (tries[k], MAX_THROTTLE), e)
             if tries[k] >= MAX_THROTTLE: done(cfg, job, p, False, 'Сервер долго ограничивает отправку: %s' % e); return True
-            ADAPT[0] = min(4.0, ADAPT[0] * 1.3); DEFER.append(job)   # письмо откладываем, остальные идут дальше, скорость снижается
+            on_throttle(cfg); ADAPT[0] = min(4.0, ADAPT[0] * 1.3); DEFER.append(job)   # письмо откладываем, остальные идут дальше, скорость снижается
             STATE[0] = 'лимит сервера: отложено писем %d, добью в конце (замедление x%.1f)' % (len(DEFER), ADAPT[0])
             drop(p['user'] + '|' + p['host']); nap(cfg, 30); return True
         tries[jid] = tries.get(jid, 0) + 1
@@ -269,12 +313,14 @@ def handle(cfg, job, ledger, tries):
         log('сбой (%d/%d)' % (tries[jid], MAX_TRIES), job.get('to'), e)
         if tries[jid] >= MAX_TRIES: done(cfg, job, p, False, 'Не удалось отправить: %s' % e); return True
         return False
+    sdur = time.time() - t0; RATE['sent'].append(time.time()); RATE['total'] += 1
     ledger[jid] = time.time(); save_ledger(ledger)      # сначала запоминаем, потом сообщаем — чтобы не отправить дважды
     STATE[0] = 'отправляю'
     try: spool_put(job.get('from') or 'me', jid, sent_msg)   # копия ждёт на диске: в «Отправленные» она попадёт, когда уйдут все письма
     except Exception as e: log('копия не сохранена на диск:', e)
     log('отправлено', p['from_email'], '->', job['to']); done(cfg, job, p, True)
-    if p.get('delay') and not p.get('max_per_minute'): time.sleep(float(p['delay']))
+    if auto_on(cfg): auto_pace(cfg, t0, sdur > SLOW_SEC)
+    elif p.get('delay') and not p.get('max_per_minute'): time.sleep(float(p['delay']))
     else:   # потолок скорости (по умолчанию 60/мин); после лимита сервера пауза растёт, после успехов плавно возвращается
         ADAPT[0] = max(1.0, ADAPT[0] * 0.98)
         time.sleep(max(0.0, 60.0 / max(1, int(p.get('max_per_minute'))) * ADAPT[0] - (time.time() - t0)))
