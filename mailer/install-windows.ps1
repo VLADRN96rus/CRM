@@ -67,7 +67,7 @@ function Install-Murr {
     $w = New-Object Net.WebClient; $w.Encoding = [Text.Encoding]::UTF8
     $script = $w.DownloadString($Base + 'outbox.ps1')
     [IO.File]::WriteAllText((Join-Path $MurrDir 'outbox.ps1'), $script, (New-Object Text.UTF8Encoding($true)))
-    $cfg = '{"url":"' + $Url + '","token":"' + $Token + '","max_per_minute":20}'
+    $cfg = '{"url":"' + $Url + '","token":"' + $Token + '","auto":true,"start_per_minute":150,"cap_per_minute":150}'
     [IO.File]::WriteAllText((Join-Path $MurrDir 'config.json'), $cfg, (New-Object Text.UTF8Encoding($false)))
     Murr-Ok ('Файлы установлены в ' + $MurrDir)
     $ws = New-Object -ComObject WScript.Shell; $l = $ws.CreateShortcut($MurrLnk)
