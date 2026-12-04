@@ -97,6 +97,47 @@ function Flush-Results($out) {
 function Keep-Awake($on) { try { if (-not ('Murr.Pwr' -as [type])) { Add-Type -Namespace Murr -Name Pwr -MemberDefinition '[System.Runtime.InteropServices.DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);' }; [void][Murr.Pwr]::SetThreadExecutionState([uint32]$(if ($on) { 2147483649 } else { 2147483648 })) } catch {} }
 
 # $true — письмо обработано; $false — временный сбой (остальные письма пачки вернутся в очередь)
+# ---------- авто-скорость: отправщик сам находит предел ----------
+# Старт сразу с start_per_minute (150), потолок cap_per_minute (150). Если письмо уходит долго, сервер ограничивает или в Outbox Outlook копятся письма — замедляется и запоминает предел.
+# Результат виден в МУРР (строка «отправщик: …») и в mailer.log. Старый режим: в config.json "auto": false и "max_per_minute": N.
+$script:Rate = $null; $script:RateOk = 0; $script:Sent = New-Object System.Collections.ArrayList; $script:Ceil = $null; $script:CeilT = 0.0; $script:Limit = $null; $script:Total = 0
+function Now-Sec { return ((Get-Date).Ticks / 10000000.0) }
+function Cfg-Num($k, $def) { try { if ($script:Cfg.ContainsKey($k)) { $v = [double]$script:Cfg[$k]; if ($v -gt 0) { return $v } } } catch {}; return [double]$def }
+function Auto-On { try { if ($script:Cfg.ContainsKey('auto')) { return [bool]$script:Cfg['auto'] } } catch {}; return $true }
+function Get-OutboxCount { try { $ol = Get-Outlook; return [int]$ol.Session.GetDefaultFolder(4).Items.Count } catch { return 0 } }
+function Actual-Rate {
+    $now = Now-Sec; while ($script:Sent.Count -gt 0 -and ($now - [double]$script:Sent[0]) -gt 60) { $script:Sent.RemoveAt(0) }
+    $n = $script:Sent.Count; if ($n -lt 2) { return 0 }
+    $span = [Math]::Max(10.0, [Math]::Min(60.0, $now - [double]$script:Sent[0])); return [int][Math]::Round($n * 60.0 / $span)
+}
+function Rate-Text {
+    $t = 'отправляю: ' + (Actual-Rate) + ' писем/мин'
+    if ($script:Rate) { $t += ' (цель ' + [int]$script:Rate + ')' }
+    if ($script:Limit) { $t += '; сервер ограничивал при ~' + $script:Limit + '/мин' }
+    return $t
+}
+function Auto-Pace($t0, $slow) {
+    $start = Cfg-Num 'start_per_minute' 150; $cap = Cfg-Num 'cap_per_minute' 150; $lo = Cfg-Num 'min_per_minute' 6
+    if ($script:Rate -eq $null) { $script:Rate = [Math]::Min($start, $cap) }
+    $now = Now-Sec
+    if ($script:Ceil -and ($now - $script:CeilT) -gt 1800) { $script:Ceil = $script:Ceil * 1.1; $script:CeilT = $now }
+    $top = $cap; if ($script:Ceil) { $top = [Math]::Min($cap, $script:Ceil) }
+    if ($slow) { $script:Rate = [Math]::Max($lo, $script:Rate * 0.8); $script:RateOk = 0 }
+    else { $script:RateOk++; if ($script:RateOk -ge 20 -and $script:Rate -lt $top) { $script:Rate = [Math]::Min($top, $script:Rate * 1.15); $script:RateOk = 0 } }
+    $script:State = Rate-Text
+    if (($script:Total % 25) -eq 0) { Log ('скорость: ' + $script:State) }
+    $left = 60.0 / $script:Rate - ((Get-Date) - $t0).TotalSeconds
+    if ($left -gt 0) { Start-Sleep -Milliseconds ([int]($left * 1000)) }
+    $w = 0; while ($w -lt 36) { $c = Get-OutboxCount; if ($c -le 40) { break }; $script:State = 'жду: в Outlook накопилось писем к отправке (' + $c + ')'; Start-Sleep -Seconds 5; $w++ }   # не заваливаем Outlook, если он не успевает передавать письма серверу
+}
+function On-Throttle {
+    $base = Actual-Rate; if ($base -lt 1 -and $script:Rate) { $base = $script:Rate }; if ($base -lt 1) { $base = 10 }
+    $lo = Cfg-Num 'min_per_minute' 6
+    $script:Limit = [int][Math]::Round($base); $script:Ceil = [Math]::Max($lo, $base * 0.9); $script:CeilT = Now-Sec
+    $script:Rate = [Math]::Max($lo, $script:Ceil * 0.8); $script:RateOk = 0
+    Log ('ЛИМИТ СЕРВЕРА: ограничение при ~' + $script:Limit + ' писем/мин; дальше держу ~' + [int]$script:Rate + ' (потолок ' + [int]$script:Ceil + ')')
+}
+
 function Handle-Job($job, $ledger, $tries, $out) {
     $id = [string]$job['id']; $t0 = Get-Date; $script:WaitSec = 0
     if ($ledger.ContainsKey($id)) { Log ('уже отправлено ранее: ' + $id); Add-Result $out $job $true ''; return $true }
@@ -108,7 +149,7 @@ function Handle-Job($job, $ledger, $tries, $out) {
             $k = 't' + $id; $tries[$k] = 1 + [int]$tries[$k]
             $script:State = 'пауза: сервер ограничивает скорость (' + $tries[$k] + ' из ' + $MAX_THROTTLE + ')'; Log $script:State
             if ($tries[$k] -ge $MAX_THROTTLE) { Add-Result $out $job $false ('Сервер долго ограничивает отправку: ' + $msg); return $true }
-            $script:Adapt = [Math]::Min(4.0, $script:Adapt * 1.3); [void]$script:Defer.Add($job)   # письмо откладываем, остальные идут дальше
+            On-Throttle; $script:Adapt = [Math]::Min(4.0, $script:Adapt * 1.3); [void]$script:Defer.Add($job)   # письмо откладываем, остальные идут дальше
             $script:State = 'лимит сервера: отложено писем ' + $script:Defer.Count + ', добью в конце'; Start-Sleep -Seconds 30; return $true
         }
         $script:OL = $null; $tries[$id] = 1 + [int]$tries[$id]
@@ -116,8 +157,10 @@ function Handle-Job($job, $ledger, $tries, $out) {
         if ($tries[$id] -ge $MAX_TRIES) { Add-Result $out $job $false ('Не удалось отправить: ' + $msg); return $true }
         $script:WaitSec = 5; return $false
     }
+    $sdur = ((Get-Date) - $t0).TotalSeconds; [void]$script:Sent.Add((Now-Sec)); $script:Total++
     $ledger[$id] = [double]([DateTimeOffset]::UtcNow.ToUnixTimeSeconds()); Save-Ledger $ledger   # сначала запоминаем, потом сообщаем: дубль исключён
     $script:State = 'отправляю'; Log ('отправлено ' + [string]$job['fromAddr'] + ' -> ' + [string]$job['to']); Add-Result $out $job $true ''
+    if (Auto-On) { $ob = Get-OutboxCount; Auto-Pace $t0 (($sdur -gt 8) -or ($ob -gt 15)); return $true }
     $mpm = 0; try { $mpm = [int]$script:Cfg['max_per_minute'] } catch {}
     $script:Adapt = [Math]::Max(1.0, $script:Adapt * 0.98)
     if ($mpm -gt 0) { $left = (60.0 / $mpm) * $script:Adapt - ((Get-Date) - $t0).TotalSeconds; if ($left -gt 0) { Start-Sleep -Milliseconds ([int]($left * 1000)) } }
