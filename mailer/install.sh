@@ -19,7 +19,7 @@ if [ ! -f "$D/config.json" ]; then
 import json, sys
 url, token, login, fname, fmail, path = sys.argv[1:7]
 base = {"host": "smtp.skbkontur.ru", "port": 587, "user": login, "bcc_self": False, "max_per_minute": 60}
-cfg = {"url": url, "token": token, "senders": {
+cfg = {"url": url, "token": token, "auto": True, "start_per_minute": 150, "cap_per_minute": 150, "senders": {
   "me":     dict(base, from_email=fmail, from_name=fname, imap={"host": "imap.skbkontur.ru", "port": 993, "folder": "Sent Items"}),
   "shared": dict(base, from_email="ornp@skbkontur.ru", from_name="ОРНП")}}
 json.dump(cfg, open(path, "w"), ensure_ascii=False, indent=2)
@@ -30,6 +30,7 @@ elif [ -n "$URL" ] && [ -n "$TOKEN" ]; then   # повторная устано�
 import json, sys
 url, token, path = sys.argv[1:4]
 cfg = json.load(open(path, encoding="utf-8")); cfg["url"] = url; cfg["token"] = token
+cfg.setdefault("auto", True); cfg.setdefault("start_per_minute", 150); cfg.setdefault("cap_per_minute", 150)
 json.dump(cfg, open(path, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
 PY
 fi
