@@ -25,6 +25,13 @@ cfg = {"url": url, "token": token, "senders": {
 json.dump(cfg, open(path, "w"), ensure_ascii=False, indent=2)
 PY
   chmod 600 "$D/config.json"
+elif [ -n "$URL" ] && [ -n "$TOKEN" ]; then   # повторная установка: настройки сохраняются, обновляются только адрес сервера и код
+  python3 - "$URL" "$TOKEN" "$D/config.json" <<'PY'
+import json, sys
+url, token, path = sys.argv[1:4]
+cfg = json.load(open(path, encoding="utf-8")); cfg["url"] = url; cfg["token"] = token
+json.dump(cfg, open(path, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+PY
 fi
 P="$HOME/Library/LaunchAgents/ru.crm.mailer.plist"
 cat > "$P" <<EOF
