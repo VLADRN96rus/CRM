@@ -616,6 +616,13 @@ html.noscroll,html.noscroll body{overflow:hidden}
         <div style="flex:0 0 150px"><label class="f">Роль</label><select id="adm_r"><option value="user">Сотрудник</option><option value="admin">Администратор</option></select></div>
         <button class="sm okb" id="adm_add" style="flex:0 0 auto">＋ Добавить</button></div>
       <div class="hint" id="adm_m">Новый сотрудник открывает МУРР, вводит свою почту и придумывает пароль (в течение 7 дней после добавления).</div>
+      <div style="border-top:1px solid var(--line);margin-top:12px;padding-top:12px">
+        <h2 style="font-size:16px">Почтовый скрипт (отдельный)</h2>
+        <div class="hint" style="margin-bottom:8px">Если письма вынесены в отдельный Google-скрипт, вставьте его адрес (/exec). Пусто — письма идут через основной скрипт, как раньше.</div>
+        <input id="adm_mu" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="off" autocorrect="off">
+        <div class="btns"><button class="sm okb" id="adm_mus">Сохранить адрес</button><button class="sm" id="adm_mmg">Перенести данные (шаблоны, реестр, картинки)</button></div>
+        <div class="hint" id="adm_mm" style="margin-top:6px"></div>
+      </div>
     </div>
     <div style="margin-top:12px"><button class="sm bad" id="lo_btn">Выйти из аккаунта на этом устройстве</button></div>
   </div>
@@ -724,7 +731,7 @@ function showCfg(msg){
   if(li){$('pf_n').value=ME.name||'';$('pf_m').value=ME.email||'';secBoxes('pf_s',secSel());$('pf_e').textContent='';
     $('pw_ow').hidden=!ME.hasPw;['pw_o','pw_n','pw_r'].forEach(i=>{$(i).value=''});$('pw_e').textContent='';
     $('pw_h').textContent=ME.hasPw?'Чтобы сменить пароль, введите текущий и новый.':'Пароль ещё не задан. Придумайте его, и вы сможете входить по почте на любом устройстве.';
-    $('adm').hidden=ME.role!=='admin';if(ME.role==='admin')admLoad();cxRender();cxPal();$('cx_sw').hidden=ME.role!=='admin'}
+    $('adm').hidden=ME.role!=='admin';if(ME.role==='admin'){admLoad();$('adm_mu').value=mailUrl();$('adm_mm').textContent=''}cxRender();cxPal();$('cx_sw').hidden=ME.role!=='admin'}
   $('winter').value=LS.get('crm.winter')||'auto';$('cu').value=cfg.url||DEFAULT_URL;$('ck').value=cfg.key||'';$('cerr').textContent=msg||'';$('conn').open=!!msg;$('cfgm').hidden=false}
 $('gear').onclick=()=>showCfg();
 $('cLater').onclick=()=>{$('cfgm').hidden=true;if(!cfg.key)openLogin()};
@@ -1270,15 +1277,35 @@ function prog(i,fin,done,N,note){   // 4 стадии: в очередь → п�
   b.hidden=false;$('mbx').onclick=()=>{b.hidden=true}}
 const b64f=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok({name:f.name,type:f.type,b64:r.result.split(',')[1]});r.onerror=no;r.readAsDataURL(f)});
 const ERR={auth:'Неверный код доступа',busy:'Сервер таблицы занят — повторите через минуту'};
-async function mapi(act,d){
+const MAILRE=/^https:\/\/script\.google\.com\/.+\/exec/;
+const mailUrl=()=>{const u=String(((items.sections||{}).mailUrl)||'').trim();return MAILRE.test(u)?u:''};   // отдельный почтовый скрипт (задаёт администратор); пусто — письма идут через основной
+const isMail=a=>/^(init|status|tpl|dir|queue|img_|outbox_)/.test(a);
+async function mapi(act,d,to){
   if(!cfg.url||!cfg.key)throw new Error('Нет подключения к таблице (⚙)');
+  const url=to||(mailUrl()&&isMail(act)?mailUrl():cfg.url);
   for(let i=0;;i++){
-    const r=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({k:cfg.key,act},d||{})),redirect:'follow'});
-    const j=await r.json();if(j.ok)return j;
+    const ac=window.AbortController?new AbortController():null,tm=setTimeout(()=>{if(ac)ac.abort()},120000);let j;
+    try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({k:cfg.key,act},d||{})),redirect:'follow',signal:ac?ac.signal:undefined});j=await r.json()}
+    catch(e){throw new Error(e&&e.name==='AbortError'?'Сервер не ответил вовремя — повторите':'Нет связи с сервером')}
+    finally{clearTimeout(tm)}
+    if(j.ok)return j;
     if(j.error==='busy'&&i<4){await new Promise(ok=>setTimeout(ok,1500+i*1500+Math.random()*1000));continue}   // таблицу на миг занял кто-то другой (ничего не записано) — тихо повторяем
     throw new Error(ERR[j.error]||j.error||'Ошибка сервера');
   }
 }
+$('adm_mus').onclick=()=>{const v=$('adm_mu').value.trim(),m=$('adm_mm');
+  if(v&&!MAILRE.test(v))return m.textContent='Адрес должен начинаться с https://script.google.com и заканчиваться на /exec';
+  save('sections',{mailUrl:v});M.ok=false;
+  m.textContent=v?'Сохранено. Теперь нажмите «Перенести данные», затем каждый сотрудник переустанавливает отправщик (Письма → «Настроить отправку»).':'Почтовый скрипт отключён: письма снова идут через основной (отправщикам тоже нужно вернуть прежний адрес — переустановкой).'};
+$('adm_mmg').onclick=async()=>{const m=$('adm_mm'),mu=mailUrl();
+  if(!mu)return m.textContent='Сначала сохраните адрес почтового скрипта';
+  if(!confirm('Перенести шаблоны, реестр партнёров и библиотеку картинок из основного скрипта в почтовый? Эти данные в почтовом скрипте будут заменены. Очередь писем должна быть пуста.'))return;
+  try{m.textContent='Переношу…';
+    const a=await mapi('init',null,cfg.url),im=await mapi('img_list',null,cfg.url),d=a.dir||[],ch=[];
+    for(let i=0;i<d.length;i+=300)ch.push(d.slice(i,i+300));
+    await mapi('tpl',{list:a.tpl||[]},mu);await mapi('dir',{list:ch},mu);await mapi('img_import',{list:im.list||[]},mu);
+    M.ok=false;m.textContent='Готово: шаблонов '+(a.tpl||[]).length+', партнёров в реестре '+d.length+', картинок '+(im.list||[]).length+'.'}
+  catch(e){m.textContent=e.message}};
 function renderQ(j){
   const q=j.q,live=j.hb&&Date.now()-j.hb<9e4;M.q=q;M.live=!!live;M.hb=j.hb||0;sndStatus();
   $('mq').textContent='Очередь: ждут '+q.p+' · отправлено сегодня '+q.s+' · ошибок '+q.e+(q.c?' · в работе '+q.c:'')+' · '+(live?'● отправщик работает':'○ отправщик не подключён или не отвечает'+(j.hb?' (был на связи '+new Date(j.hb).toLocaleString('ru')+')':'')+' — письма уйдут, когда он запустится')+(live&&j.hbm?' · отправщик: '+j.hbm:'');
@@ -1997,7 +2024,7 @@ consInfo();
 /* ---------- Настройка отправки (Windows/Outlook и macOS) ---------- */
 const mailBase=()=>{try{return new URL('mailer/',location.href).href}catch(e){return ''}};
 const PSH="[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12;$w=New-Object Net.WebClient;$w.Encoding=[Text.Encoding]::UTF8;";
-function setCmds(){const B=mailBase(),u=cfg.url||'',k=cfg.key||'',h=PSH+"iex $w.DownloadString('"+B+"install-windows.ps1');";
+function setCmds(){const B=mailBase(),u=mailUrl()||cfg.url||'',k=cfg.key||'',h=PSH+"iex $w.DownloadString('"+B+"install-windows.ps1');";
   return{win:h+"Install-Murr -Url '"+u+"' -Token '"+k+"' -Base '"+B+"'",winX:h+"Uninstall-Murr",
     mac:"curl -fsSL '"+B+"install.sh' | bash -s -- '"+u+"' '"+k+"' '"+B+"'",
     macX:"launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/ru.crm.mailer.plist; rm -rf ~/.crm-mailer ~/Library/LaunchAgents/ru.crm.mailer.plist"}}
