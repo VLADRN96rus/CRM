@@ -16,8 +16,8 @@ from email.utils import formataddr, formatdate, make_msgid
 
 DIR = os.path.expanduser('~/.crm-mailer')
 CFG, LEDGER, SPOOL = os.path.join(DIR, 'config.json'), os.path.join(DIR, 'sent.json'), os.path.join(DIR, 'sent_spool')
-IDLE, BUSY, MAX_TRIES, MAX_THROTTLE, PER_CONN, BATCH = 20, 3, 3, 15, 40, 25   # пауза без работы / при работе (с); попыток при сбоях; ожиданий при ограничении сервера; писем на одно соединение; писем в пачке
-FLUSH_EVERY, FLUSH_N, COPY_STEP, SLEEP_GAP = 15, 5, 30, 180   # передача результатов: раз в N с / N писем; копий за один проход; пауза (с), после которой считаем, что Mac спал
+IDLE, BUSY, MAX_TRIES, MAX_THROTTLE, PER_CONN, BATCH = 20, 3, 3, 15, 40, 50   # пауза без работы / при работе (с); попыток при сбоях; ожиданий при ограничении сервера; писем на одно соединение; писем в пачке
+FLUSH_EVERY, FLUSH_N, COPY_STEP, SLEEP_GAP = 45, 25, 30, 180   # передача результатов: раз в N с / N писем; копий за один проход; пауза (с), после которой считаем, что Mac спал
 
 STATE, OUT, LAST = ['ожидаю письма'], [], [time.time()]   # что делает отправщик (видно в CRM); результаты, ещё не переданные таблице; время последнего контакта с таблицей
 COPY_FAILS = {}
@@ -245,7 +245,7 @@ def keep_awake(cfg):
     except Exception as e: log('caffeinate не запустился:', e)
 
 # ---------- авто-скорость: отправщик сам находит предел почтового сервера ----------
-# Стартует сразу с start_per_minute (150) — потолок cap_per_minute (150); при сигнале сервера «не спешите» замедляется.
+# Стартует с start_per_minute (41), потолок cap_per_minute (60); найденный предел раз в 5 минут проверяется на 10% выше; при сигнале сервера «не спешите» замедляется.
 # Сервер сказал «не спешите» (или письмо ушло слишком долго) — замедляется и запоминает предел. Результат виден в МУРР (строка «отправщик: …») и в mailer.log.
 # Старый режим с фиксированной скоростью: в config.json поставьте "auto": false и "max_per_minute": N.
 SLOW_SEC = 8
@@ -270,10 +270,10 @@ def rate_text():
     return t
 
 def auto_pace(cfg, t0, slow):
-    start, cap, lo = num(cfg, 'start_per_minute', 150), num(cfg, 'cap_per_minute', 150), num(cfg, 'min_per_minute', 6)
+    start, cap, lo = num(cfg, 'start_per_minute', 41), num(cfg, 'cap_per_minute', 60), num(cfg, 'min_per_minute', 6)
     R = RATE; now = time.time()
     if R['rate'] is None: R['rate'] = min(start, cap)
-    if R['ceil'] and now - R['ceil_t'] > 1800: R['ceil'] *= 1.1; R['ceil_t'] = now   # через 30 минут осторожно пробуем чуть выше
+    if R['ceil'] and now - R['ceil_t'] > 300: R['ceil'] *= 1.1; R['ceil_t'] = now   # каждые 5 минут пробуем предел на 10% выше: вдруг ограничение было временным
     top = min(cap, R['ceil']) if R['ceil'] else cap
     if slow: R['rate'] = max(lo, R['rate'] * 0.8); R['ok'] = 0
     else:
